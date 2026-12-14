@@ -346,7 +346,7 @@ owns integration. This grants no new full-history, physical-root or release
 guarantee. The existing tracked lock is regenerated from the actual public graph.
 
 
-## Current Simulation-Parameter Dependency Alignment
+## Historical Simulation-Parameter Dependency Alignment
 
 This pin-only successor starts at public `bc88162612c089c66d1a4022230d23958a7738c0`.
 All production, test, resource, product, mode and license contracts are retained.
@@ -401,3 +401,14 @@ Source assembly or published dependency types alone establish no strict success.
 The owning module designs define the resource, failure and retained-owner
 invariants and their focused behavioral tests; this package adds
 no new solver, source-family, physical or history authority.
+
+## Public PDK dependency for transient sampling
+
+The [manifest](Package.swift) and [lock](Package.resolved) select the PDKKit
+successor to the controlled Native graph above. Only PDKKit, CoreSpice and
+swift-osdi may change from the public parent bbca740. Timing consumes unchanged
+PDK Swift sources for process selection, Liberty inspection and prepared STA.
+The simulator and SDK are transitive. Require canonical HTTPS resolution,
+prepared execution, process and corner refusals, CLI artifact reconstruction
+and the affected profile tests. Historical strict Native receipts remain bound
+to their original graph. Physical owns downstream simulator integration.
