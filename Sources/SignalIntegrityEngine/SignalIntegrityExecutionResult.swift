@@ -37,6 +37,16 @@ public struct SignalIntegrityExecutionResult: Sendable, Hashable, Codable,
                 "Signal-integrity provenance inputs do not match the exact input bindings."
             )
         }
+        if status == .completed {
+            guard let configuration = payload.effectiveConfiguration,
+                  configuration.modeIDs == payload.analyzedModes,
+                  let process = payload.processID, !process.isEmpty,
+                  let version = payload.pdkVersion, !version.isEmpty,
+                  payload.violationCount == payload.violations.count,
+                  payload.parasiticReduction?.policyID == configuration.reductionPolicyID else {
+                throw TimingError.invariantViolation("Completed signal-integrity result lacks exact settings/process/coverage observations")
+            }
+        }
         self.schemaVersion = schemaVersion
         self.runID = runID
         self.status = status

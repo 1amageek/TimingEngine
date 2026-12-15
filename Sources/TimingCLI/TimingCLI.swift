@@ -45,6 +45,8 @@ struct TimingCLI {
             try emit(try TimingDesignParser().parse(try read(path: path), topDesignName: top))
         case "run-sta":
             try await runSTA(values)
+        case "run-si":
+            try await runSI(values)
         case "run-corpus":
             try await runCorpus(values)
         case "assess-evidence":
@@ -190,6 +192,52 @@ struct TimingCLI {
         }
         return try builder.makeBinding(path: path, kind: kind, format: format)
     }
+
+    private static func runSI(_ values: [String]) async throws {
+        let workspaceRoot = option("--workspace-root", in: values).map {
+            URL(filePath: $0, directoryHint: .isDirectory).standardizedFileURL.resolvingSymlinksInPath()
+        }
+        let builder = TimingArtifactReferenceBuilder()
+        let designPath = try requiredPath(values, option: "--design")
+        let design = try makeBinding(path: designPath, workspaceRoot: workspaceRoot, builder: builder,
+            kind: .netlist, format: format(for: designPath, fallback: .json))
+        let constraints = try makeBinding(path: requiredPath(values, option: "--constraints"),
+            workspaceRoot: workspaceRoot, builder: builder, kind: .constraints, format: .sdc)
+        let manifest = try makeBinding(path: requiredPath(values, option: "--pdk-manifest"),
+            workspaceRoot: workspaceRoot, builder: builder, kind: .technology, format: .json)
+        let parasitics = try makeBinding(path: requiredPath(values, option: "--spef"),
+            workspaceRoot: workspaceRoot, builder: builder, kind: .parasitics, format: .spef)
+        let request = try SignalIntegrityRequest(runID: option("--run-id", in: values) ?? "timing-cli-si",
+            design: design, topDesignName: option("--top", in: values) ?? URL(filePath: designPath).deletingPathExtension().lastPathComponent,
+            canonicalDesignDigest: try option("--design-digest", in: values).map { try ContentDigest(algorithm: .sha256, hexadecimalValue: $0) } ?? design.digest,
+            constraints: constraints, requestedModeIDs: [option("--mode", in: values) ?? "default"],
+            pdkManifest: manifest, processID: requiredPath(values, option: "--process"),
+            pdkVersion: requiredPath(values, option: "--pdk-version"), parasitics: parasitics,
+            maxDeltaDelay: nonnegativeNumber("--max-delta-delay", in: values),
+            maxNoiseRatio: nonnegativeNumber("--max-noise-ratio", in: values),
+            configurationDigest: try option("--expected-configuration-digest", in: values).map { try ContentDigest(algorithm: .sha256, hexadecimalValue: $0) },
+            randomSeed: try option("--random-seed", in: values).map {
+                guard let value = UInt64($0) else { throw TimingError.invalidInput("--random-seed requires an unsigned integer") }
+                return value
+            })
+        let store: FileSystemTimingArtifactStore?
+        if let output = option("--out", in: values) {
+            guard let workspaceRoot else { throw TimingError.invalidInput("--out requires --workspace-root") }
+            store = try FileSystemTimingArtifactStore(workspaceRoot: workspaceRoot, outputDirectory: URL(filePath: output))
+        } else { store = nil }
+        let result = try await NativeSignalIntegrityEngine(artifactStore: store, workspaceRoot: workspaceRoot).execute(request)
+        try emit(result)
+        guard result.status == .completed else { Foundation.exit(1) }
+    }
+
+    private static func nonnegativeNumber(_ key: String, in values: [String]) throws -> Double {
+        guard let raw = option(key, in: values) else { return .greatestFiniteMagnitude }
+        guard let value = Double(raw), value.isFinite, value >= 0 else {
+            throw TimingError.invalidInput(key + " requires a finite nonnegative threshold")
+        }
+        return value
+    }
+
 
     private static func runCorpus(_ values: [String]) async throws {
         let manifestPath = try requiredPath(values, option: "--manifest")
@@ -514,5 +562,5 @@ struct TimingCLI {
         print(String(decoding: data, as: UTF8.self))
     }
 
-    private static let usage = "Usage: timingengine <parse-liberty|parse-sdc|parse-spef|parse-sdf|inspect-design|run-sta|run-corpus|assess-evidence|correlate-oracle|capabilities> ..."
+    private static let usage = "Usage: timingengine <parse-liberty|parse-sdc|parse-spef|parse-sdf|inspect-design|run-sta|run-si|run-corpus|assess-evidence|correlate-oracle|capabilities> ..."
 }

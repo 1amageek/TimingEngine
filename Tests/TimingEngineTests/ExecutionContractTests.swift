@@ -184,9 +184,9 @@ struct ExecutionContractTests {
     @Test("SI Foundation engine preserves net subjects in diagnostics")
     func signalIntegrityEnginePreservesNetSubjects() async throws {
         try await withTemporaryDirectory { root in
-            try write(Data("{}".utf8), to: root.appending(path: "design.json"))
+            try write(JSONEncoder().encode(SignalIntegritySemanticTests.design), to: root.appending(path: "design.json"))
             try write(Data("create_clock -name clk -period 10ns [get_ports clk]".utf8), to: root.appending(path: "constraints.sdc"))
-            try write(Data("{}".utf8), to: root.appending(path: "pdk.json"))
+            try write(STATestProcessFactory.data(library: Data(TimingCoreTests.liberty.utf8)), to: root.appending(path: "pdk.json"))
             try write(Data("""
             *SPEF "IEEE 1481-1998"
             *CAP_UNIT 1 PF

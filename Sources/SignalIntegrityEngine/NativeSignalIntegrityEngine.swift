@@ -9,7 +9,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
         engineID: "timing.signal-integrity",
         supportedInputFormats: [.json, .verilog, .sdc, .spef],
         supportedOutputFormats: [.json],
-        features: ["foundation-request", "coupling-capacitance", "delta-delay", "noise-ratio", "provenance-digests", "artifact-persistence"],
+        features: ["foundation-request", "coupling-capacitance", "delta-delay", "noise-ratio", "provenance-digests", "artifact-persistence", "process-identity", "configuration-digest", "cancellation"],
         limitations: ["waveform-resolved-noise", "process-qualified-signoff", "equipotential-cap-load", "distributed-rc-dynamics-not-evaluated"]
     )
 
@@ -20,6 +20,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
     public let parasiticParser: any TimingParasiticParsing
     public let constraintParser: any TimingConstraintParsing
     public let parasiticReducer: any TimingParasiticReducing
+    public let designParser: any TimingDesignParsing
 
     public init(
         reader: (any TimingArtifactReading)? = nil,
@@ -27,37 +28,52 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
         workspaceRoot: URL? = nil,
         parasiticParser: any TimingParasiticParsing = SPEFParser(),
         constraintParser: any TimingConstraintParsing = SDCParser(),
-        parasiticReducer: any TimingParasiticReducing = EquipotentialTimingParasiticReducer()
+        parasiticReducer: any TimingParasiticReducing = EquipotentialTimingParasiticReducer(),
+        designParser: any TimingDesignParsing = TimingDesignParser()
     ) {
         self.reader = reader ?? FileSystemTimingArtifactReader(workspaceRoot: workspaceRoot)
         self.artifactStore = artifactStore
         self.parasiticParser = parasiticParser
         self.constraintParser = constraintParser
         self.parasiticReducer = parasiticReducer
+        self.designParser = designParser
     }
 
     public func execute(_ request: SignalIntegrityRequest) async throws -> SignalIntegrityExecutionResult {
         let startedAt = Date()
         do {
-            _ = try await reader.read(
-                request.design
-            )
-            _ = try await reader.read(
-                request.pdkManifest
-            )
+            try Task.checkCancellation()
+            guard request.randomSeed == nil else {
+                throw TimingError.unsupportedSemantic(format: "SI", semantic: "randomSeed in deterministic lumped analysis")
+            }
+            let design = try designParser.parse(try await reader.read(request.design), topDesignName: request.topDesignName)
+            try Task.checkCancellation()
+            guard design.topDesignName == request.topDesignName else { throw TimingError.invalidInput("SI top design does not match the retained design") }
+            guard request.pdkManifest.descriptor.role == .input,
+                  request.pdkManifest.descriptor.format == .json,
+                  request.pdkManifest.digest.algorithm == .sha256 else {
+                throw TimingError.invalidInput("SI requires an input-role SHA-256 JSON process manifest")
+            }
+            let manifestData = try await reader.read(request.pdkManifest)
+            try Task.checkCancellation()
+            let manifest: PDKManifest
+            do { manifest = try PDKManifestCodec.decode(data: manifestData) }
+            catch { throw TimingError.parseFailure(format: "PDK manifest", line: 1, message: error.localizedDescription) }
+            guard manifest.validate().isValid, manifest.processID == request.processID, manifest.version == request.pdkVersion else {
+                throw TimingError.invalidInput("SI process or PDK version/semantics does not match the retained manifest")
+            }
             let constraintsData = try await reader.read(request.constraints)
+            try Task.checkCancellation()
+            let parasitics = try parasiticParser.parse(try await reader.read(request.parasitics))
+            try Task.checkCancellation()
             let modeIDs = request.requestedModeIDs.isEmpty ? ["default"] : request.requestedModeIDs
             for modeID in modeIDs {
-                _ = try constraintParser.parse(constraintsData, modeID: modeID)
-            }
-            let parasitics = try parasiticParser.parse(try await reader.read(request.parasitics))
-            let canonicalReport = TimingCanonicalValidator()
-                .validateSignalIntegrityParasitics(parasitics)
-            guard canonicalReport.isValid else {
-                throw TimingError.invalidInput(
-                    "Canonical signal-integrity validation failed: "
-                        + canonicalReport.findings.map(\.code).sorted().joined(separator: ", ")
-                )
+                try Task.checkCancellation()
+                let constraints = try constraintParser.parse(constraintsData, modeID: modeID)
+                let report = TimingCanonicalValidator().validateSignalIntegrity(design: design, constraints: constraints, parasitics: parasitics)
+                guard report.isValid else {
+                    throw TimingError.invalidInput("Canonical SI join failed: " + report.findings.map(\.code).sorted().joined(separator: ", "))
+                }
             }
             let provenanceIssues = LogicDesignProvenanceValidation.issues(for: logicDesignReference(for: request))
             guard provenanceIssues.isEmpty else {
@@ -68,9 +84,18 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 )
             }
             let reduced = try parasiticReducer.reduce(parasitics)
+            try Task.checkCancellation()
+            let configuration = try SignalIntegrityEffectiveConfiguration(modeIDs: modeIDs,
+                maximumDeltaDelay: request.maxDeltaDelay, maximumNoiseRatio: request.maxNoiseRatio,
+                reductionPolicyID: reduced.evidence.policyID)
+            guard request.configurationDigest == nil || request.configurationDigest == configuration.digest else {
+                throw TimingError.invalidInput("SI effective configuration digest mismatch")
+            }
             var summaries: [SINetSummary] = []
             for coupling in reduced.couplings {
+                try Task.checkCancellation()
                 for victimNet in coupling.declaredVictims {
+                    try Task.checkCancellation()
                     guard let victim = parasitics.network(named: victimNet), victim.resistanceInventory > 0 else {
                         throw TimingError.unsupportedSemantic(format: "SPEF", semantic: "coupling delta delay without victim resistance")
                     }
@@ -104,14 +129,6 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 pdkDigest: request.pdkDigest?.hexadecimalValue ?? request.pdkManifest.digest.hexadecimalValue,
                 parasiticsDigest: request.parasitics.digest.hexadecimalValue
             )
-            let provenanceDiagnostics: [DesignDiagnostic] = provenance.hasCoreDigests
-                ? []
-                : [DesignDiagnostic(
-                    severity: .warning,
-                    code: "timing.signal_integrity.incomplete_timing_provenance",
-                    message: "The signal-integrity verdict is missing one or more immutable input digests.",
-                    suggestedActions: ["timing.signal_integrity.action.record_design_digest", "timing.signal_integrity.action.record_constraint_digest", "timing.signal_integrity.action.record_pdk_digest", "timing.signal_integrity.action.record_parasitic_digest"]
-                )]
             let payload = SignalIntegrityPayload(
                 violationCount: violations.count,
                 worstDeltaDelay: summaries.map(\.deltaDelay).max(),
@@ -120,14 +137,19 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 analyzedNets: summaries,
                 violations: violations,
                 parasiticReduction: reduced.evidence,
-                provenance: provenance
+                provenance: provenance,
+                processID: manifest.processID, pdkVersion: manifest.version,
+                effectiveConfiguration: configuration
             )
             var artifactBindings: [TimingArtifactBinding] = []
+            try Task.checkCancellation()
             if let artifactStore {
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                let encoded = try encoder.encode(payload)
+                try Task.checkCancellation()
                 artifactBindings.append(try await artifactStore.store(
-                    try encoder.encode(payload),
+                    encoded,
                     artifactName: "timing-signal-integrity-report",
                     runID: request.runID,
                     kind: .report,
@@ -148,7 +170,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                     ),
                     suggestedActions: violation.suggestedActions.map { SuggestedAction(code: $0, summary: $0) }
                 )
-            } + provenanceDiagnostics + reduced.evidence.diagnostics(prefix: "timing.signal_integrity")
+            } + reduced.evidence.diagnostics(prefix: "timing.signal_integrity")
             return try SignalIntegrityExecutionResult(
                 runID: request.runID,
                 status: .completed,
@@ -159,6 +181,11 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
                 schemaVersion: SignalIntegrityRequest.currentSchemaVersion
             )
+        } catch is CancellationError {
+            return try SignalIntegrityExecutionResult(runID: request.runID, status: .cancelled,
+                payload: .init(violationCount: 0, worstDeltaDelay: nil), inputBindings: request.artifactBindings,
+                diagnostics: [.init(severity: .error, code: "timing.signal_integrity.cancelled", message: "Signal-integrity analysis was cancelled")],
+                provenance: makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs))
         } catch let error as TimingError {
             if case .artifactWriteFailed = error {
                 return try failedEnvelope(request: request, startedAt: startedAt, error: error)
@@ -270,7 +297,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
             producer: ProducerIdentity(
                 kind: .engine,
                 identifier: "timing.signal-integrity",
-                version: "2.0.0",
+                version: "3.0.0",
                 build: TimingRuntimeIdentity.currentExecutableDigest()
             ),
             inputs: inputs,
@@ -278,7 +305,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 entryPoint: "SignalIntegrityEngine.NativeSignalIntegrityEngine.execute"
             ),
             environment: try TimingRuntimeIdentity.environmentFingerprint(
-                toolchain: "timing.signal-integrity-2.0.0"
+                toolchain: "timing.signal-integrity-3.0.0"
             ),
             startedAt: startedAt,
             completedAt: completedAt
@@ -293,7 +320,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 sourceDesignDigest: request.canonicalDesignDigest?.hexadecimalValue ?? request.design.digest.hexadecimalValue,
                 inputDesignDigest: request.design.digest.hexadecimalValue,
                 producerID: "timing.signal-integrity",
-                producerVersion: "2.0.0",
+                producerVersion: "3.0.0",
                 runID: request.runID
             )
         )

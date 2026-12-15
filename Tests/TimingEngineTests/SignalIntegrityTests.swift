@@ -10,9 +10,9 @@ import TimingCore
 struct SignalIntegrityTests {
     @Test("reports coupling violations from SPEF")
     func reportsCrosstalk() async throws {
-        let designData = Data("{}".utf8)
+        let designData = try JSONEncoder().encode(SignalIntegritySemanticTests.design)
         let constraintsData = Data("create_clock -name clk -period 10ns [get_ports clk]".utf8)
-        let pdkData = Data("{\"process\":\"test\"}".utf8)
+        let pdkData = try STATestProcessFactory.data(library: Data(TimingCoreTests.liberty.utf8))
         let spefData = Data("""
         *SPEF "IEEE 1481-1998"
         *CAP_UNIT 1 PF

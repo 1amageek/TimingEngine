@@ -4,7 +4,7 @@ import TimingCore
 
 /// Inputs for coupling-aware signal-integrity analysis.
 public struct SignalIntegrityRequest: Sendable, Hashable, Codable {
-    public static let currentSchemaVersion = SchemaVersion.v3
+    public static let currentSchemaVersion = SchemaVersion(major: 4, minor: 0, patch: 0)
 
     public let schemaVersion: SchemaVersion
     public let runID: String

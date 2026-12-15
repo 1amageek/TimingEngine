@@ -412,3 +412,10 @@ The simulator and SDK are transitive. Require canonical HTTPS resolution,
 prepared execution, process and corner refusals, CLI artifact reconstruction
 and the affected profile tests. Historical strict Native receipts remain bound
 to their original graph. Physical owns downstream simulator integration.
+
+## Current signal integrity admission
+
+SI algorithm 3.0.0/schema v4 consumes exact canonical design/constraint/SPEF joins and
+process identity, actual settings and cancellation through its existing
+[SignalIntegrityEngine](Sources/SignalIntegrityEngine/DESIGN.md) contract. The
+`timingengine run-si` executable directly invokes that native engine.

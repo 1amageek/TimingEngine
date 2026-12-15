@@ -10,6 +10,9 @@ public struct SignalIntegrityPayload: Sendable, Hashable, Codable {
     public var violations: [SIViolation]
     public var parasiticReduction: TimingParasiticReductionEvidence?
     public var provenance: TimingArtifactProvenance
+    public var processID: String?
+    public var pdkVersion: String?
+    public var effectiveConfiguration: SignalIntegrityEffectiveConfiguration?
 
     public init(
         violationCount: Int,
@@ -19,7 +22,9 @@ public struct SignalIntegrityPayload: Sendable, Hashable, Codable {
         analyzedNets: [SINetSummary] = [],
         violations: [SIViolation] = [],
         parasiticReduction: TimingParasiticReductionEvidence? = nil,
-        provenance: TimingArtifactProvenance = TimingArtifactProvenance()
+        provenance: TimingArtifactProvenance = TimingArtifactProvenance(),
+        processID: String? = nil, pdkVersion: String? = nil,
+        effectiveConfiguration: SignalIntegrityEffectiveConfiguration? = nil
     ) {
         self.violationCount = violationCount
         self.worstDeltaDelay = worstDeltaDelay
@@ -29,6 +34,8 @@ public struct SignalIntegrityPayload: Sendable, Hashable, Codable {
         self.violations = violations
         self.parasiticReduction = parasiticReduction
         self.provenance = provenance
+        self.processID = processID; self.pdkVersion = pdkVersion
+        self.effectiveConfiguration = effectiveConfiguration
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -39,7 +46,7 @@ public struct SignalIntegrityPayload: Sendable, Hashable, Codable {
         case analyzedNets
         case violations
         case parasiticReduction
-        case provenance
+        case provenance, processID, pdkVersion, effectiveConfiguration
     }
 
     public init(from decoder: Decoder) throws {
@@ -52,7 +59,10 @@ public struct SignalIntegrityPayload: Sendable, Hashable, Codable {
             analyzedNets: try container.decode([SINetSummary].self, forKey: .analyzedNets),
             violations: try container.decode([SIViolation].self, forKey: .violations),
             parasiticReduction: try container.decodeIfPresent(TimingParasiticReductionEvidence.self, forKey: .parasiticReduction),
-            provenance: try container.decode(TimingArtifactProvenance.self, forKey: .provenance)
+            provenance: try container.decode(TimingArtifactProvenance.self, forKey: .provenance),
+            processID: try container.decodeIfPresent(String.self, forKey: .processID),
+            pdkVersion: try container.decodeIfPresent(String.self, forKey: .pdkVersion),
+            effectiveConfiguration: try container.decodeIfPresent(SignalIntegrityEffectiveConfiguration.self, forKey: .effectiveConfiguration)
         )
     }
 
@@ -66,5 +76,8 @@ public struct SignalIntegrityPayload: Sendable, Hashable, Codable {
         try container.encode(violations, forKey: .violations)
         try container.encodeIfPresent(parasiticReduction, forKey: .parasiticReduction)
         try container.encode(provenance, forKey: .provenance)
+        try container.encodeIfPresent(processID, forKey: .processID)
+        try container.encodeIfPresent(pdkVersion, forKey: .pdkVersion)
+        try container.encodeIfPresent(effectiveConfiguration, forKey: .effectiveConfiguration)
     }
 }

@@ -3,6 +3,7 @@ import CircuiteFoundationCrypto
 import CircuiteFoundationFileSystem
 import CircuiteFoundationFoundation
 import Foundation
+import SignalIntegrityEngine
 import STAEngine
 import Testing
 import TimingCore
@@ -252,6 +253,44 @@ struct TimingCLIProcessTests {
         #expect(failure["cause"] == "OPENSTA_TIMED_OUT")
         #expect(Data(base64Encoded: try #require(failure["standardOutputBase64"])) == Data([0xff]))
         #expect(Data(base64Encoded: try #require(failure["standardErrorBase64"])) == Data([0xfe]))
+    }
+
+    @Test("SI direct CLI retains real numerical/settings observations and refuses semantic mismatches", arguments: ["success", "wrong-process", "wrong-config", "seed"])
+    func siCLIExactSemanticExecution(_ scenario: String) async throws {
+        let fixture = try STAProcessCLIFixture()
+        defer { fixture.remove() }
+        try JSONEncoder().encode(SignalIntegritySemanticTests.design).write(to: fixture.root.appending(path: "design.json"))
+        try Data(SignalIntegritySemanticTests.constraints.utf8).write(to: fixture.root.appending(path: "constraints.sdc"))
+        try Data(SignalIntegritySemanticTests.spef.utf8).write(to: fixture.root.appending(path: "parasitics.spef"))
+        var arguments = ["run-si", "--workspace-root", fixture.root.path, "--design", fixture.root.appending(path: "design.json").path,
+            "--constraints", fixture.root.appending(path: "constraints.sdc").path, "--pdk-manifest", fixture.root.appending(path: "pdk.json").path,
+            "--spef", fixture.root.appending(path: "parasitics.spef").path, "--top", "top", "--process", scenario == "wrong-process" ? "other" : "test",
+            "--pdk-version", "1", "--mode", "functional", "--max-delta-delay", "1e-12", "--max-noise-ratio", "0.5",
+            "--out", fixture.root.appending(path: "si-out").path]
+        if scenario == "wrong-config" { arguments += ["--expected-configuration-digest", String(repeating: "0", count: 64)] }
+        if scenario == "seed" { arguments += ["--random-seed", "1"] }
+        let observed = try runExecutable(named: "timingengine", arguments: arguments)
+        let bytes = Data(observed.standardOutput.utf8)
+        try retainCLIExecution(root: fixture.root, output: bytes, caseID: "si-" + scenario)
+        let result = try JSONDecoder().decode(SignalIntegrityExecutionResult.self, from: bytes)
+        if scenario == "success" {
+            #expect(observed.exitCode == 0)
+            #expect(result.status == .completed)
+            #expect(result.payload.violationCount == 1)
+            #expect(abs(try #require(result.payload.worstDeltaDelay) - 1.38e-12) < 1e-25)
+            #expect(abs(try #require(result.payload.worstNoiseRatio) - 2.0 / 3) < 1e-15)
+            #expect(result.payload.effectiveConfiguration?.algorithmIdentity == "timing.signal-integrity.3.0.0")
+            #expect(result.payload.processID == "test")
+            let report = try #require(result.artifactBindings.first)
+            let retained = try await FileSystemTimingArtifactReader(workspaceRoot: fixture.root).read(report)
+            #expect(try JSONDecoder().decode(SignalIntegrityPayload.self, from: retained) == result.payload)
+            #expect(result.inputBindings.count == 4)
+        } else {
+            #expect(observed.exitCode != 0)
+            #expect(result.status == .blocked)
+            #expect(result.artifactBindings.isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: fixture.root.appending(path: "si-out").path))
+        }
     }
 
     private func retainCLIExecution(root: URL, output: Data, caseID: String) throws {

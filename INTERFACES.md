@@ -123,3 +123,22 @@ with an explicit bounded request-file size and workspace root. Strict source
 validation against the same Prepared owner precedes artifact publication.
 All request/source/native resource overrides and refusal rules are owned by
 [TimingCLI](Sources/TimingCLI/DESIGN.md); the CLI cannot invent source conditions.
+
+## Native signal-integrity admission
+
+Native SI 3.0.0 request/result schema v4 admits exact design/top, constraint targets,
+SPEF owner nets and validated manifest process/version. Completed payloads retain
+actual deterministic configuration and process observations; old schemas, missing
+settings and contradictory configuration are rejected by readers. Explicit seeds
+are unsupported. Cancellation preserves cancelled status and publishes no report
+before the artifact-store admission checkpoint. A successful store is the publication
+boundary. See [SI design](Sources/SignalIntegrityEngine/DESIGN.md).
+
+`timingengine run-si --workspace-root ROOT --design FILE --constraints FILE
+--pdk-manifest FILE --spef FILE --top NAME --process ID --pdk-version VERSION`
+executes the native lumped profile directly. Optional `--mode`, `--max-delta-delay`,
+`--max-noise-ratio`, `--expected-configuration-digest`, `--design-digest`, `--run-id`
+and `--out` retain caller selections; `--out` requires a workspace root. Execution
+completion is distinct from the violation count. Thresholds default to the existing
+finite unbounded-selection value; CLI refuses nonfinite/negative values. SI does not
+claim library-cell, corner calibration or process-qualified waveform signoff.
