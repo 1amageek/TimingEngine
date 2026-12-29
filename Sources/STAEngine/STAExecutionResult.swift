@@ -7,6 +7,9 @@ import TimingCore
 public struct STAExecutionResult: Sendable, Hashable, Codable, ArtifactProducing,
     DiagnosticReporting, EvidenceProviding
 {
+    /// The result schema. It advances independently of the request schema.
+    public static let currentSchemaVersion = SchemaVersion(major: 5, minor: 0, patch: 0)
+
     public let schemaVersion: SchemaVersion
     public let runID: String
     public let status: TimingExecutionStatus
@@ -27,7 +30,7 @@ public struct STAExecutionResult: Sendable, Hashable, Codable, ArtifactProducing
         artifactBindings: [TimingArtifactBinding] = [],
         diagnostics: [DesignDiagnostic] = [],
         provenance: ExecutionProvenance,
-        schemaVersion: SchemaVersion = STARequest.currentSchemaVersion
+        schemaVersion: SchemaVersion = Self.currentSchemaVersion
     ) throws {
         try self.init(runID: runID, status: status, payload: payload, inputBindings: inputBindings,
             artifactBindings: artifactBindings, diagnostics: diagnostics, provenance: provenance,
@@ -48,7 +51,7 @@ public struct STAExecutionResult: Sendable, Hashable, Codable, ArtifactProducing
         let budget = transformBudget ?? NativeSTAStateBudget(maximum: Int.max)
         let temporary = NativeSTATransformStorage(budget: budget, kind: .temporaryBytes)
         let retained = NativeSTATransformStorage(budget: budget, kind: .liveOwnedBytes)
-        guard schemaVersion == STARequest.currentSchemaVersion else {
+        guard schemaVersion == Self.currentSchemaVersion else {
             throw TimingError.invariantViolation("Unsupported STA execution result schema version.")
         }
         guard provenance.inputs == (try temporary.map(inputBindings, \.reference)) else {

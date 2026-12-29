@@ -24,7 +24,7 @@ struct PreparedBehaviorTests {
         #expect(abs(slowArrival - typicalArrival - 2e-9) < 1e-15)
         #expect(result.payload.effectiveConfiguration?.digest == prepared.configurationDigest)
         #expect(result.payload.characterization.allSatisfy { !$0.selected && $0.numericProcess == 1 })
-        #expect(result.schemaVersion.major == 4)
+        #expect(result.schemaVersion == STAExecutionResult.currentSchemaVersion && result.schemaVersion.major == 5)
     }
     @Test(.timeLimit(.minutes(1))) func effectiveConfigurationAndExpectation() async throws {
         let fixture = try PreparedFixture(); defer { do { try fixture.remove() } catch { Issue.record(error) } }

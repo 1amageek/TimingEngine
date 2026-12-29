@@ -13,7 +13,7 @@ each child owns its implementation and verification contract.
 |---|---|---|---|---|
 | [LSI](../DESIGN.md) | parent | Domain versus host/trust authority | Platform composition | Timing evidence is not approval |
 | [TimingCore](Sources/TimingCore/DESIGN.md) | child | Canonical values and owned Liberty codec | Independent domain floor | No PDK reverse dependency |
-| [STAEngine](Sources/STAEngine/DESIGN.md) | child | Exact native STA and preparation | Scenario execution | Prepared interfaces and v4 schema |
+| [STAEngine](Sources/STAEngine/DESIGN.md) | child | Exact native STA and preparation | Scenario execution | Prepared interfaces, request v4 and result v5 |
 | [SignalIntegrityEngine](Sources/SignalIntegrityEngine/DESIGN.md) | child | Coupling analysis | Separate domain result | STA prepared proof does not generalize |
 | [TimingPDKProfileInspection](Sources/TimingPDKProfileInspection/DESIGN.md) | child | Owned Liberty/profile adapter | Optional product boundary | Optional product |
 
@@ -48,6 +48,9 @@ The following states are independent:
 | Process evidence accepted | ToolQualification | Raw evidence was reconstructed and validated for a process scope |
 | Flow approved | DesignFlowKernel | Policy and human approval permit promotion |
 
+[SPEC.md](SPEC.md#tool-and-agent-responsibility) owns the boundary between caller
+decisions and returned timing facts.
+
 Persisted decision fields are not trusted. `TimingEvidenceAssessment.outcome` is derived from findings. External correlation is accepted only after workspace containment, digest, byte-count, producer, invocation, input and metric reconstruction checks.
 
 The external oracle consumer uses the public `STAExecutionResult` decoder as its
@@ -77,7 +80,7 @@ parsing cannot establish that strict source-admission contract.
 owns explicit equipotential approximation over preserved source inventory. Native
 STA and [SignalIntegrityEngine](Sources/SignalIntegrityEngine/DESIGN.md) retain its
 loss evidence. D_NET inventory is not an effective load. Native algorithm identity
-3.0.0 and request/result v4 prevent old result-scope reuse; distributed post-layout
+3.0.0 and request v4 and result v5 prevent old result-scope reuse; distributed post-layout
 signoff remains outside this approximate cap-load scope.
 
 Native STA process/corner intake is owned by
@@ -131,7 +134,7 @@ qualification evidence.
 TimingCore and STAEngine own their affected behavioral tests and new prepared-path
 completion conditions. The optional adapter owns independent real-admission tests;
 Xcircuite owns cumulative normal-graph/CLI/resume integration. Existing codec and
-strict corner proof is reused until its assumptions change. Prepared interfaces, optional product and v4 schema retain actual execution observations;
+strict corner proof is reused until its assumptions change. Prepared interfaces, optional product and result schema v5 retain actual execution observations;
 native behavioral scope remains distinct from qualification.
 
 ## Initial Source Context Release Candidate
@@ -415,7 +418,7 @@ to their original graph. Physical owns downstream simulator integration.
 
 ## Current signal integrity admission
 
-SI algorithm 3.0.0/schema v4 consumes exact canonical design/constraint/SPEF joins and
+SI algorithm 3.0.0 with request schema v4 and result schema v5 consumes exact canonical design/constraint/SPEF joins and
 process identity, actual settings and cancellation through its existing
 [SignalIntegrityEngine](Sources/SignalIntegrityEngine/DESIGN.md) contract. The
 `timingengine run-si` executable directly invokes that native engine.

@@ -22,7 +22,7 @@ prepared design/library/constraints -> physical-net topology -> arrivals
 ```
 
 ## Contracts and Invariants
-Native producer 3.4.0 retains request/result schema v4 with additive endpoint facts.
+Native producer 3.4.0 uses request schema v4 and result schema v5 with endpoint facts.
 Each output alias uses its own delay/required time while sharing physical arrival
 and load. Input and clock source port identities resolve through explicit net bindings.
 Binary constant nets are topology sources with no arrival/slew/transition. Direct

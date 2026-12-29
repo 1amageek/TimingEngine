@@ -101,9 +101,7 @@ struct ExecutionContractTests {
             #expect(result.diagnostics.contains {
                 $0.code.rawValue == "timing.sta.post_layout_inputs_missing"
             })
-            #expect(result.diagnostics.contains {
-                $0.suggestedActions.contains { $0.code == "provide_spef_artifact" }
-            })
+            #expect(result.diagnostics.allSatisfy { $0.suggestedActions.isEmpty })
 
             let encoded = try JSONEncoder().encode(result)
             let decoded = try JSONDecoder().decode(STAExecutionResult.self, from: encoded)

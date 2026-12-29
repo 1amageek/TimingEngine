@@ -52,14 +52,13 @@ enum OpenSTAExecutableValidationError: Error, LocalizedError, Sendable, Equatabl
         }
     }
 
+    /// The correction of an unusable executable path; empty for observations about the executable itself.
     var suggestedActions: [String] {
         switch self {
-        case .versionMismatch:
-            return ["verify_qualified_opensta_version", "refresh_tool_qualification"]
-        case .executableChanged:
-            return ["restore_qualified_opensta_binary", "investigate_executable_mutation"]
-        default:
-            return ["inspect_opensta_executable", "verify_tool_qualification"]
+        case .invalidPath, .notRegularFile, .notExecutable:
+            return ["provide_an_executable_opensta_path"]
+        case .digestFailed, .versionProbeFailed, .versionProbeExited, .versionMismatch, .executableChanged:
+            return []
         }
     }
 }

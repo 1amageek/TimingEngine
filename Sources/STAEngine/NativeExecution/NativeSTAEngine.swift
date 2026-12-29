@@ -10,7 +10,7 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
         engineID: "timing.sta",
         supportedInputFormats: [.liberty, .json, .verilog, .sdc, .spef],
         supportedOutputFormats: [.json],
-        features: ["foundation-request", "liberty-parsing", "sdc-parsing", "timing-graph", "mmmc-setup-hold", "recovery-removal", "pulse-width", "derate-ocv", "path-groups", "clock-groups", "provenance-digests", "artifact-persistence", "repair-candidates", "prescribed-ramp-distributed-rc", "primary-propagated-clock-tree"],
+        features: ["foundation-request", "liberty-parsing", "sdc-parsing", "timing-graph", "mmmc-setup-hold", "recovery-removal", "pulse-width", "derate-ocv", "path-groups", "clock-groups", "provenance-digests", "artifact-persistence", "prescribed-ramp-distributed-rc", "primary-propagated-clock-tree"],
         limitations: ["advanced-statistical-ocv", "process-qualified-signoff", "equipotential-cap-load", "distributed-rc-requires-explicit-prescribed-ramp-options", "dynamic-cross-net-rc-coupling-unsupported"]
     )
 
@@ -57,15 +57,17 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
         } catch let error as STAPreparationError {
             if case .input(let cause) = error { return try blockedEnvelope(request: request, startedAt: startedAt, error: cause) }
             if case .cancelled = error { return try cancelledEnvelope(request: request, startedAt: startedAt) }
+            let correction: String? = if case .liberty(let cause) = error { cause.inputCorrection } else { nil }
             return try blockedEnvelope(request: request, startedAt: startedAt,
-                error: .unsupportedSemantic(format: "STA preparation", semantic: String(describing: error)))
+                error: .unsupportedSemantic(format: "STA preparation", semantic: String(describing: error)),
+                correction: correction)
         } catch let error as STAExecutionError {
             if case .cancelled = error { return try cancelledEnvelope(request: request, startedAt: startedAt) }
             if case .underlying(let cause) = error, let diagnostic = Self.nativeBackendFailureDiagnostic(for: cause) {
                 return try STAExecutionResult(runID: request.runID, status: .failed, payload: emptyPayload(request: request),
                     inputBindings: request.artifactBindings, diagnostics: [diagnostic],
                     provenance: makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-                    schemaVersion: STARequest.currentSchemaVersion)
+                    schemaVersion: STAExecutionResult.currentSchemaVersion)
             }
             if case .underlying(let cause) = error, let timing = cause as? TimingError {
                 if case .artifactWriteFailed = timing { return try failedEnvelope(request: request, startedAt: startedAt, error: timing) }
@@ -82,8 +84,7 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
             let diagnostic = DesignDiagnostic(
                 severity: .error,
                 code: "timing.sta.execution_failed",
-                message: error.localizedDescription,
-                suggestedActions: ["inspect_input_artifacts", "reproduce_with_timing_cli"]
+                message: error.localizedDescription
             )
             return try STAExecutionResult(
                 runID: request.runID,
@@ -92,7 +93,7 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
                 inputBindings: request.artifactBindings,
                 diagnostics: [diagnostic],
                 provenance: try makeProvenance(startedAt: startedAt, completedAt: completedAt, inputs: request.inputs),
-                schemaVersion: STARequest.currentSchemaVersion
+                schemaVersion: STAExecutionResult.currentSchemaVersion
             )
         }
     }
@@ -363,7 +364,7 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
             let output = try STAExecutionResult(runID: request.runID, status: result.status, payload: payload,
                 inputBindings: inputBindings, artifactBindings: artifactBindings, diagnostics: result.diagnostics,
                 provenance: executionProvenance,
-                schemaVersion: STARequest.currentSchemaVersion, transformBudget: budget)
+                schemaVersion: STAExecutionResult.currentSchemaVersion, transformBudget: budget)
             return output
         } catch is CancellationError { throw .cancelled }
         catch STAPreparationError.cancelled { throw .cancelled }
@@ -776,25 +777,20 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
         }
 
         if parasitics == nil {
-            try retained.reserve(String.self, capacity: 2)
             try retained.append(DesignDiagnostic(
                 severity: .warning,
                 code: "timing.sta.post_layout_inputs_missing",
-                message: "STA ran without parasitics, so post-layout timing effects were not analyzed.",
-                suggestedActions: ["provide_spef_artifact", "run_pex_before_signoff"]
+                message: "STA ran without parasitics, so post-layout timing effects were not analyzed."
             ), to: &diagnostics, site: 20015)
         }
         if let parasitics {
             if request.conservativeCoupledRC != nil {
-                try retained.reserve(String.self, capacity: 2)
                 try retained.append(.init(severity: .information, code: "timing.sta.certified_coupled_boundary",
-                    message: "Conservative bounds cover all admitted normalized bounded-operating source histories in the NLDM prescribed-boundary model under its retained load abstraction; this does not qualify the load approximation, physical current drive or CCS behavior.",
-                    suggestedActions: ["inspect_conservative_wire_observations", "review_retained_load_model"]), to: &diagnostics, site: 20015)
+                    message: "Conservative bounds cover all admitted normalized bounded-operating source histories in the NLDM prescribed-boundary model under its retained load abstraction; this does not qualify the load approximation, physical current drive or CCS behavior."), to: &diagnostics, site: 20015)
             } else if request.distributedRC == nil {
                 // The lower evidence formatter emits at most three records, with
                 // native Array capacities 1 -> 2 -> 4 (old/new peak six records).
                 try temporary.reserve(DesignDiagnostic.self, capacity: 6)
-                try retained.reserve(String.self, capacity: 5)
                 try stateBudget.chargeScheduledWork(UInt64(parasitics.evidence.inventoryComparisons.count))
                 try retained.reserve(UInt8.self, capacity: "timing.sta.equipotential_cap_load_approximation".utf8.count)
                 if !parasitics.evidence.collapsedIntraNetCapacitances.isEmpty {
@@ -810,22 +806,29 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
                 }
                 try retained.append(contentsOf: parasitics.evidence.diagnostics(prefix: "timing.sta"), to: &diagnostics, site: 20015)
             } else {
-                try retained.reserve(String.self, capacity: 2)
                 try retained.append(.init(severity: .information, code: "timing.sta.prescribed_ramp_distributed_rc",
-                    message: "Distributed passive RC response uses characterized-slew prescribed linear drivers; crossing differences are observed grid convergence, not physical error certification.",
-                    suggestedActions: ["review_prescribed_driver_assumption", "inspect_wire_observations"]), to: &diagnostics, site: 20015)
+                    message: "Distributed passive RC response uses characterized-slew prescribed linear drivers; crossing differences are observed grid convergence, not physical error certification."), to: &diagnostics, site: 20015)
             }
         }
         try retained.reserve(String.self, capacity: request.libraries.count)
         try stateBudget.chargeScheduledWork(UInt64(request.libraries.count))
         let provenance = provenance(for: request)
         if !provenance.hasCoreDigests || provenance.libraryDigests.isEmpty {
-            try retained.reserve(String.self, capacity: 4)
+            let missing: [(name: String, action: String)] = [
+                provenance.designDigest == nil ? ("design", "record_design_digest") : nil,
+                provenance.libraryDigests.isEmpty ? ("library", "record_library_digest") : nil,
+                provenance.constraintDigest == nil ? ("constraint", "record_constraint_digest") : nil,
+                provenance.pdkDigest == nil ? ("pdk", "record_pdk_digest") : nil
+            ].compactMap { $0 }
+            let names = missing.map(\.name).joined(separator: ", ")
+            let message = "The timing verdict is missing immutable input digests: \(names)."
+            try retained.reserve(String.self, capacity: missing.count)
+            try retained.reserve(UInt8.self, capacity: message.utf8.count)
             try retained.append(DesignDiagnostic(
                 severity: .warning,
                 code: "timing.sta.incomplete_timing_provenance",
-                message: "The timing verdict is missing one or more immutable input digests.",
-                suggestedActions: ["record_design_digest", "record_library_digest", "record_constraint_digest", "record_pdk_digest"]
+                message: message,
+                suggestedActions: missing.map(\.action)
             ), to: &diagnostics, site: 20015)
         }
         try temporary.reserve(String.self, capacity: 4)
@@ -850,8 +853,7 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
                 severity: .error,
                 code: code,
                 message: "\(violation.kind.rawValue) slack is \(format(violation.slack)) at \(violation.endpoint) in mode \(violation.modeID), corner \(violation.cornerID).",
-                entity: violation.endpoint,
-                suggestedActions: violation.suggestedActions
+                entity: violation.endpoint
             ), to: &diagnostics, site: 20015)
             withExtendedLifetime(numericScratch) {}
         }
@@ -872,17 +874,6 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
             unconstrainedEndpoints: unconstrainedEndpoints,
             criticalPaths: criticalPaths,
             violations: violations,
-            repairCandidates: try retained.map(violations) { violation in
-                let rationale = try retained.joined("The reported ", violation.kind.rawValue, " slack is negative.")
-                return STARepairCandidate(
-                    kind: violation.kind == .hold ? .addHoldBuffer : .upsizeCell,
-                    endpoint: violation.endpoint,
-                    modeID: violation.modeID,
-                    cornerID: violation.cornerID,
-                    rationale: rationale,
-                    expectedImpact: violation.kind == .hold ? "Increase minimum data-path delay." : "Reduce late data-path delay."
-                )
-            },
             parasiticReduction: parasitics?.evidence,
             wireObservations: wireObservations, conservativeWireObservations: conservativeWireObservations, wireCoverage: wireCoverage, clockObservations: clockObservations,
             provenance: provenance,
@@ -918,7 +909,8 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
     private func blockedEnvelope(
         request: STARequest,
         startedAt: Date,
-        error: TimingError
+        error: TimingError,
+        correction: String? = nil
     ) throws -> STAExecutionResult {
         try STAExecutionResult(
             runID: request.runID,
@@ -929,10 +921,10 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
                 severity: .error,
                 code: diagnosticCode(for: error),
                 message: error.localizedDescription,
-                suggestedActions: ["inspect_input_artifacts", "check_supported_semantics"]
+                suggestedActions: (correction ?? error.inputCorrection).map { [$0] } ?? []
             )],
             provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-            schemaVersion: STARequest.currentSchemaVersion
+            schemaVersion: STAExecutionResult.currentSchemaVersion
         )
     }
 
@@ -951,11 +943,11 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
                     severity: .error,
                     code: issue.diagnosticCode,
                     message: issue.message,
-                    suggestedActions: ["repair_design_provenance", "recreate_design_handoff"]
+                    suggestedActions: ["correct_design_provenance"]
                 )
             },
             provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-            schemaVersion: STARequest.currentSchemaVersion
+            schemaVersion: STAExecutionResult.currentSchemaVersion
         )
     }
 
@@ -972,11 +964,10 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
             diagnostics: [DesignDiagnostic(
                 severity: .error,
                 code: "timing.sta.artifact_write_failed",
-                message: error.localizedDescription,
-                suggestedActions: ["inspect_output_directory", "retry_with_writable_artifact_store"]
+                message: error.localizedDescription
             )],
             provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-            schemaVersion: STARequest.currentSchemaVersion
+            schemaVersion: STAExecutionResult.currentSchemaVersion
         )
     }
 
@@ -1137,7 +1128,7 @@ public struct NativeSTAEngine: STAExecuting, STAExecutionPreparing, STAPreparedE
         guard let coupling = error as? NativeSTAConservativeCouplingError,
               case .nativeBackendFailure(let message) = coupling else { return nil }
         return DesignDiagnostic(severity: .error, code: "timing.sta.native_backend_failed",
-            message: message, suggestedActions: ["inspect_native_backend_diagnostics", "reproduce_with_timing_cli"])
+            message: message)
     }
 
     private func diagnosticCode(for error: TimingError) -> String {

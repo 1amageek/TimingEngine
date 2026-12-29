@@ -60,7 +60,7 @@ missing-measurement refusal. No generic combinational constant propagation is ad
 | Sequential timing model | Clock-to-Q launch | Q remains dynamic |
 
 Native algorithm 3.4.0 / effective configuration v4 separates these coverage
-semantics from prior evidence; request/result schema v4 remains unchanged.
+semantics from prior evidence; request schema is v4 and result schema is v5.
 The accepted 04E mapping profile evaluates zero-input functions such as !0 as one
 (MappingFunctionMatcher.truth). Pinned LogicIR provides no public whole-DAG evaluator;
 its validated operation/value contracts are reused, rather than adding an IR facade.

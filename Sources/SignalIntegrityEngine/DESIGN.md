@@ -37,7 +37,7 @@ calibration or distributed RC signoff, which are not inputs to the lumped SI mod
 SignalIntegrityEffectiveConfiguration owns resolved unique modes, exact numerical
 thresholds, native algorithm and reduction policy identity plus a recomputed digest.
 The caller digest is an expectation, not provenance. Seeded execution is unsupported
-and explicitly refused. Completed payloads retain actual settings. Request/result v4
+and explicitly refused. Completed payloads retain actual settings. Request v4 and result v5
 reject old bytes so they cannot claim new admission or cancellation semantics.
 
 Cancellation is checked before/after reads, after reduction, per-operator work and
@@ -53,7 +53,7 @@ Only normalized inter-net physical capacitance contributes to lumped noise and
 0.69*R*C delta estimates. Same-net C never becomes grounded or inter-net noise.
 Victim scopes remain explicit source-declaring networks, and missing victim R fails.
 Evidence retains internal loss, mirror IDs and header comparisons. Source identities
-are unchanged. Producer algorithm identity is 3.0.0 and request/result schema v4
+are unchanged. Producer algorithm identity is 3.0.0 and request schema v4 with result schema v5
 rejects old result bytes; no new production qualification is claimed.
 
 ## Runtime Flows

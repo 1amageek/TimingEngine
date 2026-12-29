@@ -80,21 +80,18 @@ public struct STAViolation: Sendable, Hashable, Codable {
     public var cornerID: String
     public var endpoint: String
     public var slack: Double
-    public var suggestedActions: [String]
 
     public init(
         kind: STAAnalysisKind,
         modeID: String,
         cornerID: String,
         endpoint: String,
-        slack: Double,
-        suggestedActions: [String] = []
+        slack: Double
     ) {
         self.kind = kind
         self.modeID = modeID
         self.cornerID = cornerID
         self.endpoint = endpoint
         self.slack = slack
-        self.suggestedActions = suggestedActions
     }
 }

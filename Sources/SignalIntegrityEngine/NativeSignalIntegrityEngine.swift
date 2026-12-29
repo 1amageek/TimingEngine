@@ -118,8 +118,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                     victimNet: $0.victimNet,
                     aggressorNet: $0.aggressorNet,
                     deltaDelay: $0.deltaDelay,
-                    noiseRatio: $0.noiseRatio,
-                    suggestedActions: ["reduce_coupling", "increase_victim_drive", "rerun_pex_with_coupling"]
+                    noiseRatio: $0.noiseRatio
                 )
             }
             let provenance = TimingArtifactProvenance(
@@ -160,15 +159,14 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 DesignDiagnostic(
                     code: try DiagnosticCode(rawValue: "timing.signal_integrity.si_crosstalk_violation"),
                     severity: .error,
-                    summary: "Crosstalk on \(violation.victimNet) from \(violation.aggressorNet) exceeds the configured limit.",
+                    summary: "Crosstalk on \(violation.victimNet) from \(violation.aggressorNet) exceeds a configured limit: delta delay \(violation.deltaDelay) s (limit \(request.maxDeltaDelay) s), noise ratio \(violation.noiseRatio) (limit \(request.maxNoiseRatio)).",
                     subject: .path(
                         try DesignPathReference(
                             facetID: DesignFacetID(rawValue: "timing"),
                             kindID: DesignEntityKindID(rawValue: "net"),
                             localIdentifier: violation.victimNet
                         )
-                    ),
-                    suggestedActions: violation.suggestedActions.map { SuggestedAction(code: $0, summary: $0) }
+                    )
                 )
             } + reduced.evidence.diagnostics(prefix: "timing.signal_integrity")
             return try SignalIntegrityExecutionResult(
@@ -179,7 +177,7 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 artifactBindings: artifactBindings,
                 diagnostics: diagnostics,
                 provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-                schemaVersion: SignalIntegrityRequest.currentSchemaVersion
+                schemaVersion: SignalIntegrityExecutionResult.currentSchemaVersion
             )
         } catch is CancellationError {
             return try SignalIntegrityExecutionResult(runID: request.runID, status: .cancelled,
@@ -200,11 +198,10 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 diagnostics: [DesignDiagnostic(
                     severity: .error,
                     code: "timing.signal_integrity.execution_failed",
-                    message: error.localizedDescription,
-                    suggestedActions: ["inspect_input_artifacts", "reproduce_with_timing_cli"]
+                    message: error.localizedDescription
                 )],
                 provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-                schemaVersion: SignalIntegrityRequest.currentSchemaVersion
+                schemaVersion: SignalIntegrityExecutionResult.currentSchemaVersion
             )
         }
     }
@@ -223,10 +220,10 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                 severity: .error,
                 code: code(for: error),
                 message: error.localizedDescription,
-                suggestedActions: ["inspect_input_artifacts", "check_spef_coupling_data"]
+                suggestedActions: error.inputCorrection.map { [$0] } ?? []
             )],
             provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-            schemaVersion: SignalIntegrityRequest.currentSchemaVersion
+            schemaVersion: SignalIntegrityExecutionResult.currentSchemaVersion
         )
     }
 
@@ -245,11 +242,11 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
                     severity: .error,
                     code: issue.diagnosticCode,
                     message: issue.message,
-                    suggestedActions: ["repair_design_provenance", "recreate_design_handoff"]
+                    suggestedActions: ["correct_design_provenance"]
                 )
             },
             provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-            schemaVersion: SignalIntegrityRequest.currentSchemaVersion
+            schemaVersion: SignalIntegrityExecutionResult.currentSchemaVersion
         )
     }
 
@@ -266,11 +263,10 @@ public struct NativeSignalIntegrityEngine: SignalIntegrityExecuting {
             diagnostics: [DesignDiagnostic(
                 severity: .error,
                 code: "timing.signal_integrity.artifact_write_failed",
-                message: error.localizedDescription,
-                suggestedActions: ["inspect_output_directory", "retry_with_writable_artifact_store"]
+                message: error.localizedDescription
             )],
             provenance: try makeProvenance(startedAt: startedAt, completedAt: Date(), inputs: request.inputs),
-            schemaVersion: SignalIntegrityRequest.currentSchemaVersion
+            schemaVersion: SignalIntegrityExecutionResult.currentSchemaVersion
         )
     }
 

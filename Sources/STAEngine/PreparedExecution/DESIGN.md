@@ -18,7 +18,7 @@ STAExecuting; no factory or compatibility envelope is introduced.
 
 | Design | Relationship | Contract Used | Summary | Cautions |
 |---|---|---|---|---|
-| [Module](../DESIGN.md) | parent | Native engine/report behavior | Same scenario algorithm | Immutable checked owner and v4 observations |
+| [Module](../DESIGN.md) | parent | Native engine/report behavior | Same scenario algorithm | Immutable checked owner and v5 observations |
 | [ProcessCorners](../ProcessCorners/DESIGN.md) | depends on | Exact per-corner library and selection | Strict join | No merged library or PVT interpolation |
 | [LibertyCodec](../../TimingCore/LibertyCodec/DESIGN.md) | depends on | Owned real library/raw conditions | Shared grammar | Numeric process is not named-process proof |
 | [Inspection](../../TimingPDKProfileInspection/DESIGN.md) | optional depends on | Retained inspected catalog | Parse once through analysis | No reverse TimingCore/PDKKit dependency |
@@ -147,9 +147,9 @@ STAPreparedExecutionTests uses real distinct-corner delays. Prove effective
 variation/mode/maxPaths/slew/policy identity changes, wrong caller digest, execution
 after path mutation, raw numeric process/partial metadata, explicit group selection,
 missing/wrong voltage/temperature, independent concurrent runs and budget/cancellation.
-Reuse unchanged strict STAProcessCornerTests and codec evidence. Implement request/
-result/report schema v4 with actual input/config and characterization records;
-migrate CLI, corpus, external correlation readers and host together. Current schema is v4. Older schemas fail explicitly; external producers
+Reuse unchanged strict STAProcessCornerTests and codec evidence. Implement request schema v4 and
+result/report schema v5 with actual input/config and characterization records;
+migrate CLI, corpus, external correlation readers and host together. Current request schema is v4 and result schema is v5. Older schemas fail explicitly; external producers
 can report only their actually implemented scope.
 
 ## Implemented Read Contract and Limits
@@ -175,7 +175,7 @@ included. The native lane is deterministic and rejects a supplied randomSeed.
 The effective config decoder recomputes the digest from the retained values and
 rejects tampering. Default mode is resolved before hashing. Global input slew and
 output load are taken from parsed constraints. Source IDs and materialization paths
-are outside configuration identity. Report/result v4 contains the actual effective
+are outside configuration identity. Report/result v5 contains the actual effective
 configuration and raw/selected observations; external engines omit records outside
 their implemented scope.
 

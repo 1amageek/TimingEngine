@@ -10,7 +10,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
     public var unconstrainedEndpoints: [STAEndpoint]
     public var criticalPaths: [STAPath]
     public var violations: [STAViolation]
-    public var repairCandidates: [STARepairCandidate]
     public var parasiticReduction: TimingParasiticReductionEvidence?
     public var clockObservations: [STAClockObservation]
     public var wireCoverage: [STAWireCoverage]
@@ -35,7 +34,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
         unconstrainedEndpoints: [STAEndpoint] = [],
         criticalPaths: [STAPath] = [],
         violations: [STAViolation] = [],
-        repairCandidates: [STARepairCandidate] = [],
         parasiticReduction: TimingParasiticReductionEvidence? = nil,
         wireObservations: [STADistributedRCObservation] = [],
         conservativeWireObservations: [STAConservativeWireObservation] = [],
@@ -57,7 +55,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
         self.unconstrainedEndpoints = unconstrainedEndpoints
         self.criticalPaths = criticalPaths
         self.violations = violations
-        self.repairCandidates = repairCandidates
         self.parasiticReduction = parasiticReduction
         self.clockObservations = clockObservations
         self.wireCoverage = wireCoverage
@@ -81,7 +78,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
         case unconstrainedEndpoints
         case criticalPaths
         case violations
-        case repairCandidates
         case parasiticReduction
         case clockObservations
         case wireCoverage
@@ -107,7 +103,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
             unconstrainedEndpoints: try container.decodeIfPresent([STAEndpoint].self, forKey: .unconstrainedEndpoints) ?? [],
             criticalPaths: try container.decode([STAPath].self, forKey: .criticalPaths),
             violations: try container.decode([STAViolation].self, forKey: .violations),
-            repairCandidates: try container.decode([STARepairCandidate].self, forKey: .repairCandidates),
             parasiticReduction: try container.decodeIfPresent(TimingParasiticReductionEvidence.self, forKey: .parasiticReduction),
             wireObservations: try container.decodeIfPresent([STADistributedRCObservation].self, forKey: .wireObservations) ?? [],
             conservativeWireObservations: try container.decodeIfPresent([STAConservativeWireObservation].self, forKey: .conservativeWireObservations) ?? [],
@@ -308,7 +303,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
         try container.encode(unconstrainedEndpoints, forKey: .unconstrainedEndpoints)
         try container.encode(criticalPaths, forKey: .criticalPaths)
         try container.encode(violations, forKey: .violations)
-        try container.encode(repairCandidates, forKey: .repairCandidates)
         try container.encodeIfPresent(parasiticReduction, forKey: .parasiticReduction)
         try container.encode(clockObservations, forKey: .clockObservations)
         try container.encode(wireCoverage, forKey: .wireCoverage)
@@ -331,7 +325,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
             && lhs.unconstrainedEndpoints == rhs.unconstrainedEndpoints
             && lhs.criticalPaths == rhs.criticalPaths
             && lhs.violations == rhs.violations
-            && lhs.repairCandidates == rhs.repairCandidates
             && lhs.parasiticReduction == rhs.parasiticReduction
             && lhs.clockObservations == rhs.clockObservations
             && lhs.wireCoverage == rhs.wireCoverage
@@ -355,7 +348,6 @@ public struct STAPayload: Sendable, Hashable, Codable {
         hasher.combine(unconstrainedEndpoints)
         hasher.combine(criticalPaths)
         hasher.combine(violations)
-        hasher.combine(repairCandidates)
         hasher.combine(parasiticReduction)
         hasher.combine(clockObservations)
         hasher.combine(wireCoverage)

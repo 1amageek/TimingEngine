@@ -69,7 +69,8 @@ run IDs, input mutation, and executable mutation fail closed.
 ## Error contract
 
 - Throw when no valid typed result or assessment can be produced.
-- Emit typed diagnostics for design findings.
+- Emit typed diagnostics for design findings. [SPEC.md](SPEC.md#tool-and-agent-responsibility)
+  limits their suggested actions to input corrections.
 - Represent missing prerequisites or unsupported semantics as blocked.
 - Preserve cancellation as cancelled.
 - Do not swallow parsing, process, integrity or persistence errors.
@@ -93,7 +94,7 @@ one verified reader, optional `TimingInspectedLibertySources`, owned grammar lim
 and accounting, and independent native transform/scenario ceilings. Prepared owner
 construction is internal and non-Codable. Execution never reopens artifact paths.
 
-`STARequest`, `STAExecutionResult` and report payload use schema v4. The request
+`STARequest` uses schema v4; `STAExecutionResult` and its payload use schema v5. The request
 configuration digest is only an expectation; effective provenance is produced from
 resolved settings. `STACharacterizationPolicy.declaredCornerSelection` retains raw
 source facts and exact declared selection. `requireObservedConditions` requires
@@ -102,7 +103,7 @@ match. Numeric process remains unmapped. Supplied randomSeed is unsupported.
 
 The CLI accepts `--condition`, `--max-paths` and
 `--expected-configuration-digest`; condition selects the observed policy. Native
-actual config/characterization records are present in emitted v4 results. Old
+actual config/characterization records are present in emitted v5 results. Old
 schemas are rejected by the canonical reader, including external correlation.
 
 ## Bounded External Oracle Dependency Migration
@@ -126,7 +127,7 @@ All request/source/native resource overrides and refusal rules are owned by
 
 ## Native signal-integrity admission
 
-Native SI 3.0.0 request/result schema v4 admits exact design/top, constraint targets,
+Native SI 3.0.0 request schema v4 and result schema v5 admit exact design/top, constraint targets,
 SPEF owner nets and validated manifest process/version. Completed payloads retain
 actual deterministic configuration and process observations; old schemas, missing
 settings and contradictory configuration are rejected by readers. Explicit seeds

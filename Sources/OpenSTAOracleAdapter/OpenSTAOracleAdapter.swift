@@ -33,7 +33,7 @@ struct OpenSTAOracleAdapter {
             }
             let runID = option("--run-id", in: arguments) ?? "opensta-oracle-run"
             do {
-                try emitProcessFailure(runID: runID, error: error)
+                try emitProcessFailure(runID: runID, error: error, arguments: arguments)
             } catch { FileHandle.standardError.write(Data("OpenSTA process failed\n".utf8)) }
             Foundation.exit(1)
         } catch let error as OpenSTAExecutableValidationError {
@@ -52,7 +52,8 @@ struct OpenSTAOracleAdapter {
         } catch {
             let runID = option("--run-id", in: arguments) ?? "opensta-oracle-run"
             do {
-                try emit(failureResult(runID: runID, code: "OPENSTA_ADAPTER_INPUT_INVALID", message: error.localizedDescription))
+                try emit(failureResult(runID: runID, code: "OPENSTA_ADAPTER_INPUT_INVALID", message: error.localizedDescription,
+                    suggestedActions: (error as? TimingError)?.inputCorrection.map { [$0] } ?? []))
             } catch {
                 print("{\"status\":\"failed\",\"message\":\"opensta oracle adapter failed\"}")
             }
@@ -221,8 +222,7 @@ struct OpenSTAOracleAdapter {
                     diagnostics: [diagnostic(
                         severity: .error,
                         code: "OPENSTA_INPUT_SNAPSHOT_CHANGED",
-                        message: "An OpenSTA execution snapshot changed during execution.",
-                        suggestedActions: ["inspect_retained_opensta_inputs"]
+                        message: "An OpenSTA execution snapshot changed during execution."
                     )],
                     payload: emptyPayload(modeID: modeID, cornerID: cornerID, provenance: provenance),
                     startedAt: startedAt,
@@ -249,8 +249,7 @@ struct OpenSTAOracleAdapter {
                     diagnostics: diagnostics + [diagnostic(
                         severity: .error,
                         code: "OPENSTA_NONZERO_EXIT",
-                        message: "OpenSTA exited with status \(processResult.exitCode).",
-                        suggestedActions: ["inspect_opensta_stderr", "reproduce_with_generated_tcl"]
+                        message: "OpenSTA exited with status \(processResult.exitCode)."
                     )],
                     payload: payload,
                     startedAt: startedAt,
@@ -324,8 +323,7 @@ struct OpenSTAOracleAdapter {
                     diagnostics: [diagnostic(
                         severity: .error,
                         code: "OPENSTA_INPUT_SNAPSHOT_CHANGED",
-                        message: "An OpenSTA execution snapshot changed during execution.",
-                        suggestedActions: ["inspect_retained_opensta_inputs"]
+                        message: "An OpenSTA execution snapshot changed during execution."
                     )],
                     payload: emptyPayload(modeID: modeID, cornerID: cornerID, provenance: provenance),
                     startedAt: startedAt,
@@ -340,12 +338,7 @@ struct OpenSTAOracleAdapter {
             return try result(
                 runID: runID,
                 status: .failed,
-                diagnostics: [diagnostic(
-                    severity: .error,
-                    code: processDiagnosticCode(for: error),
-                    message: error.localizedDescription,
-                    suggestedActions: ["inspect_generated_tcl", "increase_timeout_if_appropriate"]
-                )],
+                diagnostics: [try processFailureDiagnostic(for: error, arguments: arguments)],
                 payload: emptyPayload(modeID: modeID, cornerID: cornerID, provenance: provenance),
                 startedAt: startedAt,
                 oracleID: oracleID,
@@ -496,24 +489,21 @@ struct OpenSTAOracleAdapter {
             result.append(diagnostic(
                 severity: .error,
                 code: "OPENSTA_SETUP_PATH_MISSING",
-                message: "OpenSTA did not emit a setup slack in the adapter report.",
-                suggestedActions: ["check_clock_constraints", "check_linked_cells", "inspect_opensta_stderr"]
+                message: "OpenSTA did not emit a setup slack in the adapter report."
             ))
         }
         if payload.worstHoldSlack == nil {
             result.append(diagnostic(
                 severity: .error,
                 code: "OPENSTA_HOLD_PATH_MISSING",
-                message: "OpenSTA did not emit a hold slack in the adapter report.",
-                suggestedActions: ["check_clock_constraints", "check_sequential_arcs", "inspect_opensta_stderr"]
+                message: "OpenSTA did not emit a hold slack in the adapter report."
             ))
         }
         if !stderr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             result.append(diagnostic(
                 severity: .warning,
                 code: "OPENSTA_STDERR_PRESENT",
-                message: "OpenSTA emitted stderr; warnings are retained in the external runner result.",
-                suggestedActions: ["review_external_oracle_stderr"]
+                message: "OpenSTA emitted stderr; warnings are retained in the external runner result."
             ))
         }
         return result.filter { $0.severity == .error }
@@ -555,8 +545,7 @@ struct OpenSTAOracleAdapter {
         return [diagnostic(
             severity: .warning,
             code: "OPENSTA_STDERR_PRESENT",
-            message: "OpenSTA emitted stderr; the external runner retains the raw stream.",
-            suggestedActions: ["review_external_oracle_stderr"]
+            message: "OpenSTA emitted stderr; the external runner retains the raw stream."
         )]
     }
 
@@ -654,7 +643,7 @@ struct OpenSTAOracleAdapter {
         runID: String,
         code: String,
         message: String,
-        suggestedActions: [String] = ["inspect_adapter_arguments"]
+        suggestedActions: [String] = []
     ) throws -> STAExecutionResult {
         let producer = try ProducerIdentity(
             kind: .tool,
@@ -684,7 +673,7 @@ struct OpenSTAOracleAdapter {
         severity: DiagnosticSeverity,
         code: String,
         message: String,
-        suggestedActions: [String]
+        suggestedActions: [String] = []
     ) -> DesignDiagnostic {
         let diagnosticCode = DiagnosticCode.trusted(code)
         return DesignDiagnostic(
@@ -695,9 +684,10 @@ struct OpenSTAOracleAdapter {
         )
     }
 
-    private static func emitProcessFailure(runID: String, error: TimedProcessError) throws {
-        let data = try JSONEncoder().encode(failureResult(runID: runID, code: processDiagnosticCode(for: error),
-            message: error.localizedDescription))
+    private static func emitProcessFailure(runID: String, error: TimedProcessError, arguments: [String]) throws {
+        let failure = try processFailureDiagnostic(for: error, arguments: arguments)
+        let data = try JSONEncoder().encode(failureResult(runID: runID, code: failure.code.rawValue,
+            message: failure.summary, suggestedActions: failure.suggestedActions.map(\.code)))
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw TimingError.invariantViolation("Canonical process failure is not a JSON object")
         }
@@ -708,6 +698,22 @@ struct OpenSTAOracleAdapter {
         }
         let encoded = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         print(String(decoding: encoded, as: UTF8.self))
+    }
+
+    /// Reports a process failure and, for a refused caller limit, the option and value that applied.
+    private static func processFailureDiagnostic(for error: TimedProcessError, arguments: [String]) throws -> DesignDiagnostic {
+        let limit: (option: String, value: String)?
+        if case .executionFailed(let failure) = error {
+            switch failure.cause {
+            case .timedOut: limit = ("--timeout", "\(try timeout(in: arguments)) s")
+            case .outputLimitExceeded:
+                limit = ("--maximum-output-bytes", "\(try required("--maximum-output-bytes", in: arguments)) bytes")
+            case .cancelled, .controlFailed, .ioFailed, .cleanupIncomplete: limit = nil
+            }
+        } else { limit = nil }
+        let applied = limit.map { " Applied \($0.option) limit: \($0.value)." } ?? ""
+        return diagnostic(severity: .error, code: processDiagnosticCode(for: error),
+            message: error.localizedDescription + applied, suggestedActions: limit.map { [$0.option] } ?? [])
     }
 
     private static func processDiagnosticCode(for error: TimedProcessError) -> String {

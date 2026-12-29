@@ -7,6 +7,9 @@ import TimingCore
 public struct SignalIntegrityExecutionResult: Sendable, Hashable, Codable,
     ArtifactProducing, DiagnosticReporting, EvidenceProviding
 {
+    /// The result schema. It advances independently of the request schema.
+    public static let currentSchemaVersion = SchemaVersion(major: 5, minor: 0, patch: 0)
+
     public let schemaVersion: SchemaVersion
     public let runID: String
     public let status: TimingExecutionStatus
@@ -25,9 +28,9 @@ public struct SignalIntegrityExecutionResult: Sendable, Hashable, Codable,
         artifactBindings: [TimingArtifactBinding] = [],
         diagnostics: [DesignDiagnostic] = [],
         provenance: ExecutionProvenance,
-        schemaVersion: SchemaVersion = SignalIntegrityRequest.currentSchemaVersion
+        schemaVersion: SchemaVersion = Self.currentSchemaVersion
     ) throws {
-        guard schemaVersion == SignalIntegrityRequest.currentSchemaVersion else {
+        guard schemaVersion == Self.currentSchemaVersion else {
             throw TimingError.invariantViolation(
                 "Unsupported signal-integrity execution result schema version."
             )

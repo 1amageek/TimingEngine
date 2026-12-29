@@ -147,6 +147,7 @@ struct TimingCLIProcessTests {
         )
         #expect(execution.status == .failed)
         #expect(execution.diagnostics.map(\.code.rawValue) == ["OPENSTA_VERSION_MISMATCH"])
+        #expect(execution.diagnostics.allSatisfy { $0.suggestedActions.isEmpty })
     }
 
     @Test("OpenSTA adapter rejects a non-executable file")
@@ -170,6 +171,7 @@ struct TimingCLIProcessTests {
         )
         #expect(execution.status == .failed)
         #expect(execution.diagnostics.map(\.code.rawValue) == ["OPENSTA_EXECUTABLE_NOT_EXECUTABLE"])
+        #expect(execution.diagnostics.flatMap(\.suggestedActions).map(\.code) == ["provide_an_executable_opensta_path"])
     }
 
     @Test("OpenSTA adapter rejects executable mutation during analysis")
@@ -247,7 +249,9 @@ struct TimingCLIProcessTests {
         try retainCLIExecution(root: fixture.root, output: output, caseID: "version-probe-raw-failure")
         let result = try JSONDecoder().decode(STAExecutionResult.self, from: output)
         #expect(result.status == .failed)
-        #expect(result.diagnostics.contains { $0.code.rawValue == "OPENSTA_TIMED_OUT" })
+        let timeout = try #require(result.diagnostics.first { $0.code.rawValue == "OPENSTA_TIMED_OUT" })
+        #expect(timeout.suggestedActions.map(\.code) == ["--timeout"])
+        #expect(timeout.summary.hasSuffix("Applied --timeout limit: 0.15 s."))
         let object = try #require(JSONSerialization.jsonObject(with: output) as? [String: Any])
         let failure = try #require(object["processFailure"] as? [String: String])
         #expect(failure["cause"] == "OPENSTA_TIMED_OUT")

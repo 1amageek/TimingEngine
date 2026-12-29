@@ -28,19 +28,16 @@ public struct SIViolation: Sendable, Hashable, Codable {
     public var aggressorNet: String
     public var deltaDelay: Double
     public var noiseRatio: Double
-    public var suggestedActions: [String]
 
     public init(
         victimNet: String,
         aggressorNet: String,
         deltaDelay: Double,
-        noiseRatio: Double,
-        suggestedActions: [String] = []
+        noiseRatio: Double
     ) {
         self.victimNet = victimNet
         self.aggressorNet = aggressorNet
         self.deltaDelay = deltaDelay
         self.noiseRatio = noiseRatio
-        self.suggestedActions = suggestedActions
     }
 }

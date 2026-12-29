@@ -12,7 +12,7 @@ Provide standard-constrained multi-corner timing and signal-integrity analysis w
 | SDC parsing | Parse clocks, IO delays, uncertainty, exceptions and path groups | P0 |
 | Timing graph | Build stable identities from logic and physical/parasitic handoffs | P0 |
 | MMMC STA | Evaluate setup/hold and declared sequential checks across modes/corners | P0 |
-| Reports | Emit machine-readable paths, diagnostics and repair candidates | P0 |
+| Reports | Emit machine-readable paths, violations and diagnostics; [SPEC.md](SPEC.md#tool-and-agent-responsibility) limits suggested actions to input corrections | P0 |
 | SDF | Import/export annotated timing | P1 |
 | Variation | Support declared derates and advanced-variation lanes | P1 |
 | Signal integrity | Consume coupling parasitics and report crosstalk effects | P1 |
