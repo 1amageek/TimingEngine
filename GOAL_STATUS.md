@@ -34,6 +34,7 @@ flowchart LR
 | SDF | Import/export | Declared subset |
 | Timing graph | JSON IR and structural Verilog subset | Stable identity retained |
 | MMMC STA | Setup/hold across requested modes/corners | Advanced statistical variation remains open |
+| Setup analysis in memory | `SetupAnalysis`: one corner, ideal clocks, any wires | No hold, path exceptions or clock network delay |
 | Signal integrity | SPEF coupling delta delay/noise ratio | Waveform-resolved noise remains open |
 | Correlation | Native/reference/OpenSTA | Reconstructed from raw retained outputs |
 | Production trust | Not owned by TimingEngine | ToolQualification validates; DesignFlowKernel approves |
@@ -48,6 +49,37 @@ flowchart LR
 - workspace-relative containment and digest reconstruction through the correlation verifier
 - mandatory SS/TT/FF qualification workflow with pinned OpenSTA 3.1.0 and
   declared Sky130A inputs: GitHub Actions run `30180622789` passed
+
+## Setup analysis against OpenSTA and transistors
+
+Twelve mapped designs (gcd, aes, riscv32i, ibex, tinyRocket and jpeg on SKY130HD and IHP
+SG13G2) with 53 to 8,782 endpoints. The oracle is OpenSTA in OpenROAD
+26Q4-4490-g51b519df38. It reads the same netlist, Liberty and constraints and the wires as SPEF.
+
+| Check | Result |
+|---|---|
+| Wires with capacitance only, `lumped_cap` | All 12 sets of endpoints are equal. The largest difference of a slack is 0.009 ps |
+| Timing groups of the 198 and 46 cells in use | The source equals the represented and the omitted groups by type |
+| Transistor simulations, up to 100 ps | Delay and transition at the driver are within the limits of the specification |
+| Wires of a placement, `dmp_ceff_elmore` | All 12 sets of endpoints are equal. Differences below |
+
+Part of the endpoints whose slacks differ by at most 2% of the clock period, with the wires of a
+placement, the resistance and capacitance of the platform and no repair of long nets:
+
+| Design | Part | Mean difference |
+|---|---|---|
+| Nine designs | 100% | −0.5% to +0.3% |
+| IHP aes | 71% | +1.3% |
+| SKY130 jpeg | 83% | +1.2% |
+| IHP jpeg | 11% | +7.7% |
+
+An earlier draft of the specification asked for 95% here, which the last three designs miss.
+Their paths pass nets that carry several times the largest load of the tables. `dmp_ceff_elmore`
+and `arnoldi` of the oracle agree with each other on 75%, 86% and 52% of the same endpoints,
+so this comparison does not decide which value is right. On such nets this package is optimistic
+against both of them, and by 5% to 8% on average against transistors.
+
+An analysis of the largest design (79,258 nets) takes about 0.7 s on a loaded machine.
 
 ## Remaining limitations
 

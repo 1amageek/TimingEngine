@@ -31,6 +31,7 @@ let package = Package(
     products: [
         .library(name: "TimingCore", targets: ["TimingCore"]),
         .library(name: "STAEngine", targets: ["STAEngine"]),
+        .library(name: "SetupAnalysis", targets: ["SetupAnalysis"]),
         .library(name: "TimingPDKProfileInspection", targets: ["TimingPDKProfileInspection"]),
         .library(name: "SignalIntegrityEngine", targets: ["SignalIntegrityEngine"]),
         .library(name: "TimingEngine", targets: ["TimingEngine"]),
@@ -55,6 +56,11 @@ let package = Package(
                 .product(name: "CircuiteFoundationFileSystem", package: "CircuiteFoundation")
             ],
             exclude: ["DESIGN.md", "ParasiticReduction/DESIGN.md", "LibertyCodec/DESIGN.md", "CanonicalModel/DESIGN.md", "PathConstraints/DESIGN.md", "NumericBounds/DESIGN.md", "SourceTransforms/DESIGN.md"]
+        ),
+        .target(
+            name: "SetupAnalysis",
+            dependencies: ["TimingCore", .product(name: "LogicIR", package: "LogicDesign")],
+            exclude: ["DESIGN.md"]
         ),
         .target(
             name: "TimingPDKProfileInspection",
@@ -122,6 +128,7 @@ let package = Package(
             ], exclude: ["DESIGN.md"]
         ),
         .testTarget(name: "LibertyCodecTests", dependencies: ["TimingCore", .product(name: "CircuiteFoundation", package: "CircuiteFoundation"), .product(name: "CircuiteFoundationCrypto", package: "CircuiteFoundation"), .product(name: "CircuiteFoundationFoundation", package: "CircuiteFoundation"), .product(name: "LogicIR", package: "LogicDesign"), .product(name: "LogicKernelCore", package: "LogicDesign")]),
+        .testTarget(name: "SetupAnalysisTests", dependencies: ["SetupAnalysis", "TimingCore"]),
         .testTarget(name: "TimingPDKProfileInspectionTests", dependencies: [
             "TimingCore", "TimingPDKProfileInspection", .product(name: "PDKCore", package: "PDKKit"),
             .product(name: "PDKProfileAdmission", package: "PDKKit"), .product(name: "PDKSourceCapture", package: "PDKKit"),
