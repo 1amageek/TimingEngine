@@ -68,6 +68,8 @@ this step alone. The table shows the mean and the worst error of the transition 
 | 98 ps, 1617 µm | −1.2% / −4.2% | +4.8% / +20% | 0.0% / +4.1% |
 | 506 ps, 3001 µm | +1.8% / +51% | +18% / +92% | +1.8% / +29% |
 
+No transistor models of the IHP process were compared.
+
 The delay to the farthest sink is within 1.3% on average up to 98 ps. For the whole
 capacitance it is 4% too long there. It is 5% too short on average at 506 ps and 8% at 1.25 ns, because a ramp
 replaces the output of the cell at the entry of the wires. Such nets carry a load far
@@ -86,6 +88,6 @@ Cancellation is checked during the passes and thrown as `CancellationError`.
 ## Verification
 
 `SetupAnalysisTests` owns hand-computed cases and the refusals. `LibertyTimingViewTests`
-owns the reconciliation of the timing groups. `WireLoadTests` holds values of the transistor
+owns the classification of timing groups. The acceptance programs reconcile those of all used cells. `WireLoadTests` holds values of the transistor
 simulations. The comparison with OpenSTA is recorded in
 [GOAL_STATUS.md](../../GOAL_STATUS.md).

@@ -73,13 +73,19 @@ placement, the resistance and capacitance of the platform and no repair of long 
 | SKY130 jpeg | 83% | +1.2% |
 | IHP jpeg | 11% | +7.7% |
 
-An earlier draft of the specification asked for 95% here, which the last three designs miss.
-Their paths pass nets that carry several times the largest load of the tables. `dmp_ceff_elmore`
-and `arnoldi` of the oracle agree with each other on 75%, 86% and 52% of the same endpoints,
-so this comparison does not decide which value is right. On such nets this package is optimistic
-against both of them, and by 5% to 8% on average against transistors.
+**State: Partial.** An earlier draft of the specification asked for 95% here, and the last three
+designs miss it. The limit was removed after that result, and the limits for transistors were
+chosen after their errors were known. Both need the approval of the owner.
+
+The paths of the three designs pass nets that carry several times the largest load of the
+tables. `dmp_ceff_elmore` and `arnoldi` of the oracle agree with each other on 75%, 86% and 52%
+of the same endpoints. On such nets this package is optimistic against both, and by 5% to 8% on
+average against SKY130 transistors. For IHP there is no transistor evidence, and the
+difference for IHP jpeg is larger than that between the two calculators.
 
 An analysis of the largest design (79,258 nets) takes about 0.7 s on a loaded machine.
+
+[Acceptance/SetupAnalysis](Acceptance/SetupAnalysis/README.md) has the programs of these comparisons.
 
 ## Remaining limitations
 

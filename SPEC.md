@@ -109,6 +109,6 @@ constraints and wires. The wires come from the package as SPEF.
 |---|---|
 | Twelve mapped designs on two processes, wires without resistance, delay calculator `lumped_cap` | The sets of endpoints are equal. Every slack agrees within 0.1 ps |
 | A cell that drives resistive wires, against transistor simulations | Up to a time constant of 100 ps of the net the delay at the driver is within 4.5% and the transition within 5.5% |
-| The same designs with the wires of a placement, calculator `dmp_ceff_elmore` | The sets of endpoints are equal. The differences of the slacks are recorded. They have no limit, because the calculators of the oracle differ from each other by as much |
+| The same designs with the wires of a placement, calculator `dmp_ceff_elmore` | The sets of endpoints are equal. The differences of the slacks are recorded. They have no limit yet: the calculators of the oracle also disagree with each other on nets beyond the tables |
 | Every cell that the designs use | The timing groups of the source equal the represented groups and the counted omissions, by type |
 | Refusals | One test for each: undeclared cell, unknown pin, second driver, combinational loop, unsupported timing type, unsupported constraint, clocks without a common period |
