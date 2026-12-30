@@ -7,7 +7,7 @@ let logicDesignDependency: Package.Dependency = .package(
 )
 
 let pdkKitDependency: Package.Dependency = .package(url: "https://github.com/1amageek/PDKKit.git",
-    revision: "a0ff2e828bb3501aee1c55f32fa6cf425deeadf9"
+    revision: "1d0afb63b205e3f643749769de415be702ca908f"
 )
 
 let signoffToolSupportDependency: Package.Dependency = .package(
