@@ -14,6 +14,8 @@ struct LibertyGrammar {
         let line: Int
         let sourceLine: Int
         let byteOffset: Int
+        /// The first token after a line break that no backslash continues.
+        var startsLine = false
     }
 
     private struct GroupFrame: Sendable {
@@ -136,6 +138,9 @@ struct LibertyGrammar {
     private mutating func parseAttributeValue() throws -> String {
         var value = LibertyText()
         while true {
+            if !value.isEmpty, try endsWithoutSemicolon() {
+                return try trimmed(value.string(storage: storage, kind: .temporaryBytes))
+            }
             switch try advance() {
             case .symbol(";"):
                 return try trimmed(value.string(storage: storage, kind: .temporaryBytes))
@@ -148,6 +153,14 @@ struct LibertyGrammar {
                 throw error("Unterminated attribute value.")
             }
         }
+    }
+
+    /// Whether the next token closes the group or begins a statement on a new line.
+    private func endsWithoutSemicolon() throws -> Bool {
+        if try isSymbol("}") { return true }
+        guard tokens[index].startsLine, case .word = tokens[index].token, index + 1 < tokens.count,
+              case .symbol(let next) = tokens[index + 1].token else { return false }
+        return next == ":" || next == "("
     }
 
     private func trimmedIsEmpty(_ value: String) throws -> Bool {
@@ -245,11 +258,12 @@ struct LibertyGrammar {
         var cursor = 0
         var line = 1
         var physicalLine = 1
+        var startsLine = true
         while cursor < bytes.count {
             let byte = try read(bytes, at: cursor)
             let continuation = try continuationLength(in: bytes, at: cursor)
             if continuation > 0 { line += 1; physicalLine += 1; cursor += continuation; continue }
-            if byte == 10 { line += 1; physicalLine += 1; cursor += 1; continue }
+            if byte == 10 { line += 1; physicalLine += 1; cursor += 1; startsLine = true; continue }
             if byte == 13 || byte == 32 || byte == 9 { cursor += 1; continue }
             let next = byte == 47 && cursor + 1 < bytes.count ? try read(bytes, at: cursor + 1) : nil
             if byte == 47, next == 47 {
@@ -265,7 +279,7 @@ struct LibertyGrammar {
                 while cursor + 1 < bytes.count {
                     let current = try read(bytes, at: cursor)
                     if current == 42, try read(bytes, at: cursor + 1) == 47 { break }
-                    if current == 10 { line += 1; physicalLine += 1 }
+                    if current == 10 { line += 1; physicalLine += 1; startsLine = true }
                     cursor += 1
                 }
                 guard cursor + 1 < bytes.count else {
@@ -295,12 +309,14 @@ struct LibertyGrammar {
                 }
                 cursor += 1
                 let token = Token.quoted(try value.string(storage: storage))
-                try tokens.append(LocatedToken(token: token, line: line, sourceLine: sourceLine, byteOffset: byteOffset), storage: storage)
+                try tokens.append(LocatedToken(token: token, line: line, sourceLine: sourceLine, byteOffset: byteOffset, startsLine: startsLine), storage: storage)
+                startsLine = false
                 continue
             }
             if Self.isSymbolByte(byte) {
                 let token = Token.symbol(Character(UnicodeScalar(byte)))
-                try tokens.append(LocatedToken(token: token, line: line, sourceLine: sourceLine, byteOffset: byteOffset), storage: storage)
+                try tokens.append(LocatedToken(token: token, line: line, sourceLine: sourceLine, byteOffset: byteOffset, startsLine: startsLine), storage: storage)
+                startsLine = false
                 cursor += 1
                 continue
             }
@@ -315,7 +331,8 @@ struct LibertyGrammar {
             }
             guard !value.isEmpty else { throw lexicalError(line: line, sourceLine: physicalLine, message: "Unexpected byte.") }
             let token = Token.word(try value.string(storage: storage))
-            try tokens.append(LocatedToken(token: token, line: line, sourceLine: sourceLine, byteOffset: byteOffset), storage: storage)
+            try tokens.append(LocatedToken(token: token, line: line, sourceLine: sourceLine, byteOffset: byteOffset, startsLine: startsLine), storage: storage)
+            startsLine = false
         }
         try tokens.append(LocatedToken(token: .end, line: line, sourceLine: physicalLine, byteOffset: bytes.count), storage: storage)
     }

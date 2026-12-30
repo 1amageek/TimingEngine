@@ -718,7 +718,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         }
     }
 
-    private func optionalTable(
+    func optionalTable(
         node: LibertyNode, name: String, scale: Double, capacitanceScale: Double,
         templates: LibertyMap<LibertyNode> = .init(), strict: Bool = false, constraintAxes: Bool = false
     ) throws -> TimingLUT? {
@@ -762,7 +762,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
                 } else {
                     throw TimingError.unsupportedSemantic(format: "Liberty", semantic: "sequential constraint axes at line " + String(line(tableNode)))
                 }
-            } else if firstVariable == "total_output_net_capacitance", secondVariable == "input_net_transition" {
+            } else if firstVariable == "total_output_net_capacitance", secondVariable == "input_net_transition" || secondVariable == nil {
                 transposed = true
             } else if strict, firstVariable != "input_net_transition" || secondVariable != "total_output_net_capacitance" {
                 throw TimingCharacterizationError.unsupportedSemantic("template variables for \(name)")
@@ -896,7 +896,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         return result
     }
 
-    private func uniqueChild(_ node: LibertyNode, named name: String, required: Bool) throws -> LibertyNode? {
+    func uniqueChild(_ node: LibertyNode, named name: String, required: Bool) throws -> LibertyNode? {
         var found: LibertyNode?
         for child in node.children {
             try checkText(child.name); try checkText(name)
@@ -908,12 +908,12 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         return found
     }
 
-    private enum UnitDimension {
+    enum UnitDimension {
         case time
         case power
     }
 
-    private func unitScale(
+    func unitScale(
         from value: String,
         dimension: UnitDimension,
         line: Int
@@ -958,7 +958,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         }
     }
 
-    private func capacitanceScale(from node: LibertyNode?) throws -> Double {
+    func capacitanceScale(from node: LibertyNode?) throws -> Double {
         guard let node else { return 1 }
         guard node.arguments.count == 2,
               let value = try number(node.arguments[0]),
@@ -989,7 +989,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         return value * multiplier
     }
 
-    private func number(_ value: String) throws -> Double? {
+    func number(_ value: String) throws -> Double? {
         let cleaned = try cleanedText(value)
         try checkText(cleaned)
         if let direct = Double(cleaned) { return direct }
@@ -1005,7 +1005,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         return nil
     }
 
-    private func optionalNumber(
+    func optionalNumber(
         _ value: String?,
         field: String,
         line: Int
@@ -1021,7 +1021,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         return parsed
     }
 
-    private func values(
+    func values(
         from arguments: [String],
         field: String,
         line: Int
@@ -1072,7 +1072,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         if let last { return try copyText(cleaned[last]) }; return nil
     }
 
-    private func line(_ node: LibertyNode) -> Int {
+    func line(_ node: LibertyNode) -> Int {
         storage == nil ? node.line : node.sourceLine
     }
 
@@ -1099,7 +1099,7 @@ public struct LibertyParser: TimingLibraryParsing, TimingCharacterizationParsing
         try storage.hold(output, receipt: lease, kind: kind); return output
     }
 
-    private func cleanedText(_ text: String, lowercase: Bool = false, trim: Bool = true) throws -> String {
+    func cleanedText(_ text: String, lowercase: Bool = false, trim: Bool = true) throws -> String {
         guard let storage else {
             let cleaned = text.replacingOccurrences(of: "\"", with: "")
             let trimmed = trim ? cleaned.trimmingCharacters(in: .whitespacesAndNewlines) : cleaned
