@@ -143,3 +143,21 @@ and `--out` retain caller selections; `--out` requires a workspace root. Executi
 completion is distinct from the violation count. Thresholds default to the existing
 finite unbounded-selection value; CLI refuses nonfinite/negative values. SI does not
 claim library-cell, corner calibration or process-qualified waveform signoff.
+
+## Setup analysis in memory
+
+`SetupAnalysis` has no files and no engine protocol. A caller builds one analyzer for
+each corner and uses it for any number of wire estimates:
+
+```swift
+let view = try LibertyParser().timingView(of: libertyData, cells: usedCells)
+let constraints = try SetupConstraints(sdc: sdcData, timeUnit: view.timeUnit, capacitanceUnit: view.capacitanceUnit)
+let analyzer = try SetupAnalyzer(netlist: netlist, views: [view], constraints: constraints)
+let report = try analyzer.report(for: wires)
+```
+
+`SetupConstraints(sdc:)` reads `current_design`, `create_clock`, `set_clock_latency`,
+`set_clock_uncertainty`, `set_clock_transition`, `set_input_delay`, `set_output_delay`,
+`set_input_transition`, `set_assigned_transition` and `set_load`. Values that state only the
+earliest case (`-min`, `-hold`) have no part in setup analysis. Any other command or
+option fails with its line. [The design](Sources/SetupAnalysis/DESIGN.md) owns the meaning.

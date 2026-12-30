@@ -14,6 +14,7 @@ each child owns its implementation and verification contract.
 | [LSI](../DESIGN.md) | parent | Domain versus host/trust authority | Platform composition | Timing evidence is not approval |
 | [TimingCore](Sources/TimingCore/DESIGN.md) | child | Canonical values and owned Liberty codec | Independent domain floor | No PDK reverse dependency |
 | [STAEngine](Sources/STAEngine/DESIGN.md) | child | Exact native STA and preparation | Scenario execution | Prepared interfaces, request v4 and result v5 |
+| [SetupAnalysis](Sources/SetupAnalysis/DESIGN.md) | child | Setup slack of a netlist in memory | For programs that move cells or wires | Own constraint type; ideal clocks |
 | [SignalIntegrityEngine](Sources/SignalIntegrityEngine/DESIGN.md) | child | Coupling analysis | Separate domain result | STA prepared proof does not generalize |
 | [TimingPDKProfileInspection](Sources/TimingPDKProfileInspection/DESIGN.md) | child | Owned Liberty/profile adapter | Optional product boundary | Optional product |
 

@@ -60,6 +60,27 @@ owns clock edges, route arrivals and check coverage. `STANumericalModelTests` pr
 nonconstant table consumption, missing-versus-zero, conditional refusal and retained
 codec reconstruction. Strict CTS propagation admission remains separate.
 
+### Timing view for setup analysis
+
+`LibertyParser.timingView(of:cells:)` returns `LibertyTimingView`, a value of its own that
+no other profile accepts. It uses the same grammar, units and table conversion. Unlike
+the ordinary library it represents every timing group of the selected cells or fails:
+
+| Source | View |
+|---|---|
+| `bus` and `bundle` with `pin` ranges, pins with several names | One pin for each bit. The attributes of the bit take precedence over those of its bus |
+| `capacitance`, `rise_capacitance`, `rise_capacitance_range` and the ones for falling edges | One value for each edge, the largest that the source states |
+| `when` | The condition of the arc. An expression that the normalizer cannot read leaves the arc unconditional, which is the worst case |
+| Combinational, clock edge, setup and recovery groups | Arcs and checks, with or without an `ff` or `latch` group. One missing edge stays missing |
+| Hold, removal, clear, preset, pulse width and period groups | Counted by type in `omitted` |
+| Any other `timing_type`, a missing table, direction or capacitance | Failure with the line |
+
+A statement of the grammar ends at `;`. A value also ends before `}` and before a line that
+begins the next statement, because published memory views leave the semicolon out. Without this
+rule the value would take in the following attributes.
+
+A table with the single variable `total_output_net_capacitance` has a load axis.
+
 ### Functional source projection
 
 Owned parsing also projects original cell area/dont_use, explicit pin direction,

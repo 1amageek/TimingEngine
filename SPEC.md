@@ -76,3 +76,38 @@ owns its working data. No shared mutable state or new concurrent protocol
 is introduced. Test the completed predicate independently of file integrity
 and process qualification, then exercise the public constructor, decoder,
 native API and CLI and downstream review.
+
+## Setup analysis of a design in memory
+
+A program that changes positions or wires needs setup slack many times for one
+netlist. The `SetupAnalysis` product computes it without files, with one visit of
+each timing arc and one arrival for each launching clock edge, not for each path.
+The work is linear in the arcs. [Its design](Sources/SetupAnalysis/DESIGN.md) owns
+the equations.
+
+| ID | Requirement |
+|---|---|
+| TE-SA-1 | Input is a netlist, one Liberty timing view for each library, constraints, and the wires of each net as resistance and capacitance between its terminals. The caller states every value; none is assumed |
+| TE-SA-2 | The result has the worst setup slack of each constrained endpoint, the worst slack, the sum of negative slacks, the worst slack through each net, and the endpoints that no constraint reaches |
+| TE-SA-3 | Endpoints are setup and recovery checks, output ports with an output delay, the data pins of latches, and the enable pins of gated clocks |
+| TE-SA-4 | A clock that passes gates reaches the registers behind them. Clocks are ideal: their network has the stated latency and transition and no delay of its own |
+| TE-SA-5 | Constant pins stop the arcs that they make impossible. All other conditional arcs count, and the worst of them applies |
+| TE-SA-6 | A fact of a used cell or a constraint that the analysis cannot represent fails with its name and line. It is never left out silently. Checks that do not concern setup are counted by type in the view |
+| TE-SA-7 | Arcs from asynchronous clear and preset pins to outputs are not propagated. The view counts them; this matches the usual setting of timing tools |
+| TE-SA-8 | Equal inputs give equal results. No input of a completed analysis changes |
+
+The path engine of `run-sta` keeps its own admitted constraint grammar and its own
+constraint type. The two cannot be exchanged, so no fact that only one of them
+evaluates can reach the other.
+
+### Acceptance of setup analysis
+
+The oracle is OpenSTA of the pinned OpenROAD image with the same netlist, Liberty,
+constraints and wires. The wires come from the package as SPEF.
+
+| Case | Condition |
+|---|---|
+| Twelve mapped designs on two processes, wires without resistance, delay calculator `lumped_cap` | The sets of endpoints are equal. Every slack agrees within 0.1 ps |
+| The same with resistance, calculator `dmp_ceff_elmore` | At least 95% of the endpoints agree within 2% of the clock period. This compares two models; it is not a test of correctness |
+| Every cell that the designs use | The timing groups of the source equal the represented groups and the counted omissions, by type |
+| Refusals | One test for each: undeclared cell, unknown pin, second driver, combinational loop, unsupported timing type, unsupported constraint, clocks without a common period |
