@@ -1,5 +1,5 @@
 {
-  "originHash" : "2ca7b472399af5b06870470518b7ccd86ff92b632b3cabce2c25678edcf65979",
+  "originHash" : "0fd56c7ec364c0c05afedb488ed51126f0f99ecbca0eb766be415d9cab691f86",
   "pins" : [
     {
       "identity" : "circuitefoundation",
@@ -31,7 +31,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/1amageek/PDKKit.git",
       "state" : {
-        "revision" : "8879f07079057e24e9e8521ed2c706ccedd877f8"
+        "revision" : "a0ff2e828bb3501aee1c55f32fa6cf425deeadf9"
       }
     },
     {
@@ -65,7 +65,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/1amageek/swift-mask-data.git",
       "state" : {
-        "revision" : "4d6f160e405707220589ea0fcbf71c959204b610"
+        "revision" : "236d749f66a37c0ddecf28a0fcacbe2728c8e6c4"
       }
     },
     {
